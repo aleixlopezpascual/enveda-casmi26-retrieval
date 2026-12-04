@@ -1,0 +1,25 @@
+# Data and local experiment outputs
+/data/
+*.pt
+*.pth
+*.onnx
+/notebooks/external/*
+!/notebooks/external/README.md
+
+# Credentials and Python environments
+.env
+.env.*
+kaggle.json
+.venv/
+venv/
+
+# Python, notebook, and tool caches
+__pycache__/
+*.py[cod]
+.cache/
+.pytest_cache/
+.mypy_cache/
+.ruff_cache/
+.ipynb_checkpoints/
+.coverage
+.DS_Store

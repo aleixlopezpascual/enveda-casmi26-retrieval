@@ -1,0 +1,6 @@
+ipykernel
+notebook
+pandas
+pyarrow
+pytest
+rdkit==2026.3.3
