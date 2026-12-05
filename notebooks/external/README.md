@@ -10,5 +10,6 @@ The directory is for local copies. Check terms, input provenance and licenses be
 | [Enveda CASMI 2026](https://www.kaggle.com/code/evgendvorkin/enveda-casmi-2026) | Example inference notebook with external inputs |
 | [The Data Behind Spectra to Structures](https://www.kaggle.com/code/dmitriigluzdov/casmi-26-the-data-behind-spectra-to-structures) | Competition data exploration |
 | [Official metric](https://www.kaggle.com/code/metric/casmi-mean-reciprocal-rank) | Exact MRR@25 scorer and RDKit conventions |
+| [AS355 version 2](https://www.kaggle.com/code/kozykappa/casmi26-lb-0-521-isomer-fusion-as355) | The local `as355-reproduction/` copy preserves all public code cells and original input version IDs. The source receipt records the hashes and the [private Kaggle run](https://www.kaggle.com/code/aleixlopez/casmi26-as355-reproduction). |
 
 The host confirmed that the example test file is replaced at scoring. A validation discussion suggests reporting results separately for compounds with and without public reference spectra. [Test scope clarification](https://www.kaggle.com/competitions/enveda-CASMI26-molecule-id-mass-spectra/discussion/741404) · [Validation discussion](https://www.kaggle.com/competitions/enveda-CASMI26-molecule-id-mass-spectra/discussion/748524)

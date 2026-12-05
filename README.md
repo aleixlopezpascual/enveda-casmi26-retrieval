@@ -10,6 +10,7 @@ Rank up to 25 candidate 2D structures for each molecule from its LC–MS/MS spec
 | [Evaluation](docs/EVALUATION.md) | Exact score, structure matching, submission CSV, and local scoring |
 | [Rules](docs/RULES.md) | Entry, team and submission limits, licensing, external data, and prize obligations |
 | [Data](docs/DATA.md) | File inventory, train/test schema, source libraries, and data handling |
+| [Public benchmark](docs/PUBLIC_BENCHMARK.md) | Source review, local comparisons, and baseline roadmap |
 | [Agent guidelines](AGENTS.md) | Cross-validation, scoring, and experiment conventions |
 | [Experiments](EXPERIMENTS.md) | Results and reproducibility log |
 
@@ -39,3 +40,12 @@ Open [01_eda.ipynb](notebooks/01_eda.ipynb) with `jupyter notebook`. It inspects
 ## Kaggle submissions
 
 Run the final notebook with internet access disabled and all required inputs attached. It must finish within nine hours on CPU or GPU and produce `/kaggle/working/submission.csv`. Read the IDs from the test file mounted at runtime and aggregate all spectra for each molecule into its ranked list. [Code requirements](https://www.kaggle.com/competitions/enveda-CASMI26-molecule-id-mass-spectra/overview/code-requirements)
+
+Run the local retrieval comparison and an example-file submission smoke test from the repository root.
+
+```sh
+python -m src.validate_retrieval
+python -m src.predict_retrieval --method rrf --output data/processed/EXP-001/example_submission_rrf.csv
+```
+
+The example CSV checks runtime IDs and formatting. Before a scored Kaggle run, add a catalog fallback that covers molecules without library candidates and validate it on the identity-held-out slice.
