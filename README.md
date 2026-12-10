@@ -11,6 +11,7 @@ Rank up to 25 candidate 2D structures for each molecule from its LC–MS/MS spec
 | [Rules](docs/RULES.md) | Entry, team and submission limits, licensing, external data, and prize obligations |
 | [Data](docs/DATA.md) | File inventory, train/test schema, source libraries, and data handling |
 | [Public benchmark](docs/PUBLIC_BENCHMARK.md) | Source review, local comparisons, and baseline roadmap |
+| [December 10 baseline review](docs/PUBLIC_BASELINE_REVIEW.md) | Comparison of seven public notebooks, the pinned development baseline, and next experiments |
 | [Discussion research](docs/DISCUSSION_RESEARCH.md) | Forum evidence, failed experiments, validation priorities, and asset provenance |
 | [Scored asset audit](docs/ASSET_AUDIT.md) | Shared dependencies, resolved provenance, and requirements for a labeled replay |
 | [Agent guidelines](AGENTS.md) | Cross-validation, scoring, and experiment conventions |
