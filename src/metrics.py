@@ -45,10 +45,12 @@ def _heavy_atom_counts(smiles: str) -> tuple[tuple[str, int], ...] | None:
     return tuple(sorted(counts.items()))
 
 
-def _parse_submission(submission: pd.DataFrame) -> dict[str, list[str]]:
+def _parse_submission(
+    submission: pd.DataFrame, *, allow_empty: bool = False
+) -> dict[str, list[str]]:
     if not all(column in submission for column in COLUMNS):
         raise ValueError("Submission must include molecule_id and smiles")
-    if submission.empty:
+    if submission.empty and not allow_empty:
         raise ValueError("Submission is empty")
     if submission[COLUMNS].isna().any().any():
         raise ValueError("Submission contains null molecule_id or smiles")
@@ -70,32 +72,39 @@ def mrr_at_25(solution: pd.DataFrame, submission: pd.DataFrame) -> float:
     Every solution molecule contributes to the mean. Missing predictions score
     zero and extra prediction IDs are unscored, as in Kaggle's metric notebook.
     """
+    ranks = first_correct_ranks(solution, submission)
+    return sum(1.0 / rank for rank in ranks.values() if rank) / len(ranks)
+
+
+def first_correct_ranks(
+    solution: pd.DataFrame, submission: pd.DataFrame, *, allow_empty: bool = False
+) -> dict[str, int]:
+    """Return the rank used by MRR@25 for every solution molecule, with zero for misses."""
     if solution.empty or not all(column in solution for column in COLUMNS):
         raise ValueError("Solution must have nonempty molecule_id and smiles columns")
     solution_ids = solution["molecule_id"]
     if solution_ids.isna().any() or solution_ids.duplicated().any():
         raise ValueError("Solution molecule_id values must be unique and non-null")
 
-    guesses_by_id = _parse_submission(submission)
+    guesses_by_id = _parse_submission(submission, allow_empty=allow_empty)
     canonicalize = cache(canonicalize_smiles)
     composition = cache(_heavy_atom_counts)
-    total = 0.0
+    ranks = {}
 
     for molecule_id, field in solution[COLUMNS].itertuples(index=False, name=None):
-        if not isinstance(field, str):
-            raise ValueError(f"Solution has no parseable answer for {molecule_id!r}")
-        answers = [answer for answer in field.split(",") if answer]
+        answers = [answer for answer in field.split(",") if answer] if isinstance(field, str) else []
         answer_keys = {key for answer in answers if (key := canonicalize(answer))}
         answer_compositions = {key for answer in answers if (key := composition(answer))}
         if not answer_keys or not answer_compositions:
             raise ValueError(f"Solution has no parseable answer for {molecule_id!r}")
 
+        ranks[molecule_id] = 0
         for rank, guess in enumerate(guesses_by_id.get(molecule_id, ()), start=1):
             if (
                 composition(guess) in answer_compositions
                 and canonicalize(guess) in answer_keys
             ):
-                total += 1.0 / rank
+                ranks[molecule_id] = rank
                 break
 
-    return total / len(solution)
+    return ranks

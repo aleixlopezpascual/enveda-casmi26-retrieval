@@ -1,5 +1,7 @@
 # CASMI26 public methods and baseline selection
 
+See [Discussion research](DISCUSSION_RESEARCH.md) for the December 6 forum review, failed experiments, and criteria for the next comparison.
+
 ## Decision
 
 Use Path A to establish a public-inspired baseline. The workspace started with the official metric implementation, a data reader, and an unrun retrieval experiment. It had no trained model, candidate generator, OOF predictions, or leaderboard score. The first local benchmark uses only the official training file and no downloaded checkpoints. The full leaderboard-leading public stack is a reproduction candidate whose input lineage and end-to-end validation still need qualification.

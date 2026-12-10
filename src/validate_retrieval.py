@@ -12,13 +12,18 @@ import pyarrow.compute as pc
 
 from .data import open_spectra
 from .metrics import canonicalize_smiles, mrr_at_25
-from .models import QuerySpectrum, SPECTRUM_COLUMNS, rank_candidates, retrieve
+from .models import SPECTRUM_COLUMNS, QuerySpectrum, rank_candidates, retrieve
 from .utils import PROCESSED_DIR, RAW_DIR
 
 QUERY_LIBRARY = "enveda-np-examples"
 FOLD_VERSION = "blake2b-scorer-key-seed42-v1"
 N_FOLDS = 5
 METHODS = ("max", "rrf", "dual_rrf")
+
+
+def identity_fold(key: str) -> int:
+    """Map a scorer identity to its fixed seed-42 fold."""
+    return int.from_bytes(blake2b(f"42:{key}".encode(), digest_size=8).digest(), "big") % N_FOLDS
 
 
 def query_panel(directory: Path) -> tuple[list[QuerySpectrum], pd.DataFrame]:
@@ -29,9 +34,9 @@ def query_panel(directory: Path) -> tuple[list[QuerySpectrum], pd.DataFrame]:
     with open_spectra("train", directory) as file:
         for group_id in range(file.num_row_groups):
             stats = file.metadata.row_group(group_id).column(0).statistics
-            if file.schema_arrow.names[0] == "ingest_lib" and stats and stats.has_min_max:
-                if not stats.min <= QUERY_LIBRARY <= stats.max:
-                    continue
+            if (file.schema_arrow.names[0] == "ingest_lib" and stats and stats.has_min_max
+                    and not stats.min <= QUERY_LIBRARY <= stats.max):
+                continue
             batch = file.read_row_group(group_id, columns=columns)
             panel = batch.filter(pc.equal(batch["ingest_lib"], QUERY_LIBRARY))
             for row in panel.to_pylist():
@@ -39,9 +44,8 @@ def query_panel(directory: Path) -> tuple[list[QuerySpectrum], pd.DataFrame]:
                 key = structure_key(smiles)
                 if key is None:
                     raise ValueError("Validation panel contains an invalid structure")
-                fold = int.from_bytes(blake2b(f"42:{key}".encode(), digest_size=8).digest(), "big")
                 queries.append(QuerySpectrum.from_row(*(row[col] for col in SPECTRUM_COLUMNS)))
-                records.append((key, smiles, fold % N_FOLDS))
+                records.append((key, smiles, identity_fold(key)))
     if not records:
         raise ValueError(f"Training Parquet contains no {QUERY_LIBRARY} spectra")
     return queries, pd.DataFrame(records, columns=["molecule_id", "smiles", "fold"])

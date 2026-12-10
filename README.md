@@ -11,8 +11,11 @@ Rank up to 25 candidate 2D structures for each molecule from its LC–MS/MS spec
 | [Rules](docs/RULES.md) | Entry, team and submission limits, licensing, external data, and prize obligations |
 | [Data](docs/DATA.md) | File inventory, train/test schema, source libraries, and data handling |
 | [Public benchmark](docs/PUBLIC_BENCHMARK.md) | Source review, local comparisons, and baseline roadmap |
+| [Discussion research](docs/DISCUSSION_RESEARCH.md) | Forum evidence, failed experiments, validation priorities, and asset provenance |
+| [Scored asset audit](docs/ASSET_AUDIT.md) | Shared dependencies, resolved provenance, and requirements for a labeled replay |
 | [Agent guidelines](AGENTS.md) | Cross-validation, scoring, and experiment conventions |
 | [Experiments](EXPERIMENTS.md) | Results and reproducibility log |
+| [Competition backlog](BACKLOG.md) | Prioritized next runs, validation checks, and submission deadlines |
 
 ## Local setup
 
@@ -48,4 +51,4 @@ python -m src.validate_retrieval
 python -m src.predict_retrieval --method rrf --output data/processed/EXP-001/example_submission_rrf.csv
 ```
 
-The example CSV checks runtime IDs and formatting. Before a scored Kaggle run, add a catalog fallback that covers molecules without library candidates and validate it on the identity-held-out slice.
+The example CSV checks runtime IDs and formatting. For the independent fallback, use `src.predict_analogs` with the pinned COCONUT and ChEBI inputs. See the [held-out MassBank comparison and offline command](EXPERIMENTS.md#exp-007).

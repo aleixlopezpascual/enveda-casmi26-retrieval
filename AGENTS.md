@@ -5,9 +5,9 @@ Use this file as the repository-wide guidance. Edit it directly when a conventio
 ## Start here
 
 - This is a molecule-retrieval competition. Aggregate LC–MS/MS spectra into one ranked list of 1–25 candidate SMILES per `molecule_id`. Optimize molecule-level MRR@25 and monitor top-1 accuracy and candidate recall.
-- Use `src.metrics.mrr_at_25` and scorer-canonical InChIKey14 throughout. Install `rdkit==2026.3.3`, which reports version `2026.03.3`. Parse SMILES, remove stereochemistry, canonicalize tautomers, then take the first 14 InChIKey characters. The first correct rank `r` contributes `1/r`. A miss contributes zero.
+- Use `src.metrics.mrr_at_25` and scorer-canonical InChIKey14 throughout. Install `rdkit==2026.3.3`, which reports version `2026.03.3`. Parse SMILES, remove stereochemistry before canonicalizing tautomers, then take the first 14 InChIKey characters. Scoring also checks heavy-atom element counts. The first correct rank `r` contributes `1/r`. A miss contributes zero. [Evaluation contract](docs/EVALUATION.md)
 - Group all spectra and sources of each scorer identity together. Use seed 42 and the fixed fold manifest for comparable experiments. Reserve the packaged test file for I/O checks. Kaggle substitutes hidden spectra during scoring.
-- Use Python 3.12 locally and install [requirements.txt](requirements.txt). Run `python -m pytest` before committing pipeline changes. Record experiments in [EXPERIMENTS.md](EXPERIMENTS.md).
+- Use Python 3.12 locally and install [requirements.txt](requirements.txt). Run `python -m pytest` before committing pipeline changes. Read the [backlog](BACKLOG.md) for current priorities and record results and Kaggle versions in the [experiment log](EXPERIMENTS.md).
 - Keep data, generated artifacts, credentials, and third-party notebook copies out of Git. Use eligible external inputs with recorded versions, licenses, and training provenance. Follow the [competition rules](docs/RULES.md).
 
 ## Architecture and stack
@@ -17,14 +17,23 @@ Use this file as the repository-wide guidance. Edit it directly when a conventio
 | [docs/](docs/) | [Overview](docs/OVERVIEW.md), [evaluation contract](docs/EVALUATION.md), [rules](docs/RULES.md), [data schema](docs/DATA.md), and [public baseline analysis](docs/PUBLIC_BENCHMARK.md) |
 | `data/raw/` and `data/processed/` | Original competition files and ignored derived artifacts, including fold manifests, predictions, metrics, weights, and submission drafts |
 | [notebooks/01_eda.ipynb](notebooks/01_eda.ipynb) | Inspect schemas, bounded samples, molecule coverage, and the submission template |
-| [notebooks/external/README.md](notebooks/external/README.md) | Record provenance for ignored public notebook copies and the AS355 reproduction |
+| [notebooks/external/README.md](notebooks/external/README.md) | Record provenance for ignored public notebook copies and Kaggle reproductions |
 | [src/data.py](src/data.py), [src/utils.py](src/utils.py) | Open train/test Parquet with PyArrow, load the CSV template with string IDs, and resolve workspace paths |
 | [src/models.py](src/models.py) | NumPy CPU library retrieval, sparse fragment and neutral-loss scoring, and molecule-level ranking |
 | [src/metrics.py](src/metrics.py) | RDKit scoring identity and pandas MRR@25 |
 | [src/validate_retrieval.py](src/validate_retrieval.py), [src/predict_retrieval.py](src/predict_retrieval.py) | Local grouped benchmark and inference entry points |
-| [tests/](tests/) | pytest coverage for I/O, metric parity cases, spectrum exclusion, ranking, and prediction coverage |
+| [src/validate_catalog.py](src/validate_catalog.py), [src/validate_ranking.py](src/validate_ranking.py) | Independent structure-catalog coverage and molecule-paired stage comparisons |
+| [src/analog.py](src/analog.py), [src/validate_analogs.py](src/validate_analogs.py) | Sparse spectral analog retrieval and fixed-shortlist reranking with panel identity exclusion |
+| [src/validate_analog_transfer.py](src/validate_analog_transfer.py), [src/predict_analogs.py](src/predict_analogs.py) | Independent-source analog benchmark and offline submission inference |
+| [src/validate_coverage.py](src/validate_coverage.py) | Candidate coverage ablations with a frozen analog ranker |
+| [src/validate_rescue.py](src/validate_rescue.py) | Coverage audit for molecules left empty by the catalogs and direct library search |
+| [src/audit_replay_panel.py](src/audit_replay_panel.py), [src/validate_replay_proxy.py](src/validate_replay_proxy.py) | Audit source exposure and test ranking changes on labeled CPU proxies |
+| [src/validate_candidate_retention.py](src/validate_candidate_retention.py), [src/leader_protection.py](src/leader_protection.py) | Reproduce late ranking stages, test candidate retention, and export the fixed rank-1 gate comparison |
+| [scripts/package_exp007.py](scripts/package_exp007.py), [scripts/package_exp012.py](scripts/package_exp012.py) | Build the offline CPU notebook and the private GPU diagnostic from pinned sources |
+| [scripts/package_exp013.py](scripts/package_exp013.py) | Build the pinned 0.531 stack's private paired replay, full-example timing run, and Engine 2 ablation |
+| [tests/](tests/) | pytest coverage for metric parity, retrieval, coverage, ranking, and replay input and output |
 
-The local comparator is deterministic spectral retrieval with no fitting step or learned loss. It uses NumPy, pandas, PyArrow, and RDKit. The public AS355 Kaggle notebook is a separate GPU inference stack. Its source, input versions, and submission receipt are recorded under EXP-002. Use `EXPERIMENTS.md` for experiment tracking and versioned files under `data/processed/` for outputs.
+The local comparator is deterministic spectral retrieval with no fitting step or learned loss. It uses NumPy, pandas, PyArrow, and RDKit. The reproduced EXP-003 GPU pipeline combines library searches, structure catalogs, fingerprint models, learned rankers, and ICEBERG and GLACIER spectral simulation. Its pinned dependencies and historical training provenance gaps are documented in the [asset audit](docs/ASSET_AUDIT.md). Keep run outputs under `data/processed/`.
 
 ### Spectrum data and performance
 
@@ -36,11 +45,13 @@ The local comparator is deterministic spectral retrieval with no fitting step or
 
 ## Competition strategy and validation
 
-- Use `rrf` as the local reference and `max` as its control. The natural-product panel measured 0.9226 MRR@25 for `rrf` with reference spectra available from other libraries. Its paired gain over `max` was uncertain, and library-only retrieval scored zero under identity holdout. Keep the public AS355 reproduction as the scored reference. Compare local methods on the same folds and Kaggle runs by pinned notebook version.
+- Use `rrf` as the local library-retrieval reference and `max` as its control. The natural-product panel measured 0.9226 MRR@25 for `rrf` with reference spectra from other libraries. Its paired gain over `max` was uncertain. Library-only retrieval scored zero under identity holdout. Compare local runs on the same folds and Kaggle runs by pinned notebook version.
+- Use [EXP-003](EXPERIMENTS.md#exp-003) as the lead scored pipeline at 0.524 public MRR@25. [AS355](EXPERIMENTS.md#exp-002) is the 0.521 scored fallback and shares substantial upstream assets. [EXP-008](EXPERIMENTS.md#exp-008) is the separate 0.272 CPU catalog and analog baseline. Look up submission decisions and pending runs in the [backlog](BACKLOG.md).
 - Strong public methods combine library retrieval with structure catalogs, fingerprint models, analog candidates, gradient-boosted ranking, and same-formula forward scoring. Prioritize eligible catalog coverage and measure recall before adding a reranker. Test reranking on a fixed candidate set, check rank-1 wins and losses, and use molecule-paired comparisons before promoting a change. [Public methods and tradeoffs](docs/PUBLIC_BENCHMARK.md)
 - Compute groups from train SMILES with the official canonicalizer. Retain the five folds and seed in `blake2b-scorer-key-seed42-v1`. Verify no scorer key spans folds and record the assignment fingerprint. Keep the same split and reference policy per comparison. Version and explain any proposed split change.
 - Keep learned preprocessing, feature selection, augmentations derived from training data, candidate prior fitting, checkpoint training, and parameter selection within the relevant training folds. Use held-out fold predictions as the final comparison. Keep `precursor_error_ppm`, released structure keys, and other label-derived values out of query features.
 - Separate validation regimes. For library-covered queries, hold out the query library and audit reference independence across sources. Exclude exact spectral copies and flag correlated or near-duplicate acquisitions where provenance allows. For the no-public-spectrum proxy, exclude all held-out identities from fitting and spectral references and allow a pinned structure-only catalog. For the novel proxy, remove the true structure from the catalog and use a scaffold holdout when feasible. Treat subgroup proportions as unknown and report results by regime, source, and candidate availability.
+- When replaying a pretrained GPU pipeline, audit structure and acquisition overlap against each observable training corpus. Record unknown historical inputs explicitly. Treat a library-covered acquisition holdout and an unseen-identity holdout as separate results. Report activation counts, rank-1 wins and losses, paired MRR@25, and recall@25. Use [EXP-011](EXPERIMENTS.md#exp-011) for the local proxy result and [EXP-012](EXPERIMENTS.md#exp-012) for full-pipeline replay evidence.
 - For proposed augmentations, start with physically plausible controls such as peak dropout, train-calibrated m/z jitter, or intensity perturbations. Apply them to training groups only, keep precursor/adduct semantics intact, and ablate one change at a time.
 
 ## Code style and reproducibility
@@ -72,6 +83,12 @@ The local comparator is deterministic spectral retrieval with no fitting step or
 3. For a learned model, generate fold-specific candidate evidence and train on its training groups. Consider bitwise binary cross-entropy for a fingerprint prediction head or a query-group ranking loss for candidate reranking. Evaluate either with official MRR@25 after molecule pooling and deduplication.
 4. Compare against the same frozen folds, check where top-1 wins and losses come from, and profile runtime. Promote only when the recorded evidence supports the change.
 
+### Replay a late ranking change
+
+1. Pin the EXP-003 source, image, and mounted assets. Use [the replay packager](scripts/package_exp012.py) for the CASMI 2022 diagnostic. Give the notebook spectra with opaque IDs and keep the truth table local. Generate exactly one template row per distinct molecule ID and retain every spectrum. Verify the generated setup and export cells before starting a GPU job.
+2. Run the stock stages once. Save every pre-E180X list and the final lists after rollback. For the EXP-012 gate, use the early candidate's own same-adduct fragment cosine under the frozen transform and ±10 ppm window. Exclude Enveda-180 references and exact spectral copies. Restore the early leader only at cosine ≥0.95 and only when its scorer identity is already present in the final list. Preserve candidate membership and the relative order of the other candidates.
+3. Validate ID coverage and compare the saved `stock.csv` and `protected.csv` against the local labels with `python -m src.validate_ranking`. Keep `pre-e180x.csv`, `support.csv`, and the run receipt with the ranking files. Report the 204-molecule unseen-to-training and the 64-molecule library-covered cohorts separately. A run with zero promotions measures how often the rule fires on that panel. Apply the competition submission workflow only after a paired gain transfers to the full pipeline and a scored run is authorized. [Replay commands and receipts](EXPERIMENTS.md#exp-012)
+
 ### Simulate inference and submit on Kaggle
 
 1. Run the local example inference using the mounted file layout.
@@ -81,7 +98,17 @@ The local comparator is deterministic spectral retrieval with no fitting step or
      --output data/processed/EXP-NEW/example_submission.csv
    ```
 
+   For the spectral-analog fallback, run the offline entry point with the pinned COCONUT and ChEBI archives from [EXP-007](EXPERIMENTS.md#exp-007).
+
+   ```bash
+   python -m src.predict_analogs --data-dir data/raw \
+     --archive data/raw/coconut/compound-discoverer-2024.zip \
+     --chebi data/raw/chebi/rel253-chebi_3_stars.sdf.gz \
+     --output data/processed/EXP-NEW/example_submission.csv
+   ```
+
 2. Validate that IDs exactly match the mounted `test.parquet`, with one row per distinct ID and columns `molecule_id,smiles`. The second field must contain 1–25 parseable, distinct scorer identities as SMILES separated by semicolons, strongest candidate first. Use the current test mount for IDs and candidates. The library-only local comparator requires a validated fallback for uncovered molecules before a scored run.
+   The spectral-analog entry point uses the approximate COCONUT search only when both its primary catalog and direct library results are empty. Measure its coverage and runtime separately from the existing ranking routes.
 3. For a Kaggle run, pin the notebook and inputs, disable internet access, and attach the required data, models, and dependency wheels. Write `/kaggle/working/submission.csv` and verify the saved notebook output. Allow headroom under the official nine-hour CPU/GPU limit for the full hidden rerun. Treat a short example run as a format and runtime smoke test.
 4. Submit the exact validated notebook version when authorized and log the submission ID and status.
 
