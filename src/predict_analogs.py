@@ -27,6 +27,10 @@ from .validate_catalog import (
     union_shortlists,
 )
 
+DIRECT_MIN_COSINE = 0.95
+DIRECT_MIN_FRAGMENTS = 4
+DIRECT_REFERENCE_EXCLUSIONS = ("enveda-180", "enveda-np-examples")
+
 
 def _mounted_queries(directory: Path) -> dict[str, list[QuerySpectrum]]:
     queries: dict[str, list[QuerySpectrum]] = defaultdict(list)
@@ -57,6 +61,34 @@ def _library_rescue(
     return {key: rank_candidates(entries, "rrf") for key, entries in grouped.items()}
 
 
+def direct_promotions(
+    queries: dict[str, list[QuerySpectrum]], directory: Path, *,
+    excluded_library: str | None = None, excluded_keys: frozenset[str] = frozenset(),
+) -> dict[str, tuple[str, str]]:
+    """Find molecules with one scorer identity supported by a strong independent match."""
+    flat = [(key, spectrum) for key, spectra in queries.items() for spectrum in spectra]
+    excluded = DIRECT_REFERENCE_EXCLUSIONS + ((excluded_library,) if excluded_library else ())
+    evidence = retrieve(
+        [spectrum for _, spectrum in flat], directory, excluded_library=excluded,
+        drop_exact_query_spectra=True, minimum_fragment_matches=DIRECT_MIN_FRAGMENTS,
+    )
+    strong: dict[str, dict[str, str]] = defaultdict(dict)
+    for (molecule_id, _), candidates in zip(flat, evidence, strict=True):
+        for key, (cosine, _, smiles) in candidates.items():
+            if cosine >= DIRECT_MIN_COSINE and key not in excluded_keys:
+                matches = strong[molecule_id]
+                matches[key] = min(smiles, matches.get(key, smiles))
+    return {molecule_id: next(iter(matches.items())) for molecule_id, matches in strong.items() if len(matches) == 1}
+
+
+def promote_direct(candidates: list[tuple[str, str]], leader: tuple[str, str]) -> list[tuple[str, str]]:
+    """Move or insert one canonical identity and retain the order of the remaining candidates."""
+    leader_key, _ = leader
+    by_key = dict(candidates)
+    head = (leader_key, by_key.get(leader_key, leader[1]))
+    return [head, *(entry for entry in candidates if entry[0] != leader_key)][:MAX_RANK]
+
+
 def verify_submission(path: Path, expected_ids: set[str]) -> None:
     """Verify CSV coverage, candidate counts and canonical uniqueness after serialization."""
     submission = pd.read_csv(path, dtype=str, keep_default_na=False)
@@ -81,6 +113,7 @@ def _memory_mib(scope: int) -> float:
 
 def predict(
     directory: Path, archive: Path, output: Path, *, workers: int = 1, chebi: Path | None = None,
+    promote_direct_matches: bool = False,
 ) -> dict[str, object]:
     start = time.monotonic()
     queries = _mounted_queries(directory)
@@ -113,6 +146,11 @@ def predict(
     if uncovered:
         raise ValueError(f"No valid candidates after catalog and library rescue for {len(uncovered)} molecules: {uncovered[:5]}")
 
+    direct_start = time.monotonic()
+    promotions = direct_promotions(queries, directory) if promote_direct_matches else {}
+    direct_seconds = time.monotonic() - direct_start
+    n_promoted = 0
+    n_inserted = 0
     rows = []
     for key in sorted(queries):
         if catalog[key]:
@@ -121,10 +159,15 @@ def predict(
                 analogs[key].items(), key=lambda item: (-item[1].similarity, item[0]),
             )]
             order = ranked_analog_scores(smiles, evidence)
-            ranked = [smiles[index] for index, _ in order[:MAX_RANK]]
+            ranked = [catalog[key][index] for index, _ in order[:MAX_RANK]]
         else:
-            ranked = [value for _, value in rescued[key] or approximate[key]]
-        rows.append((key, ";".join(ranked)))
+            ranked = rescued[key] or approximate[key]
+        if key in promotions:
+            revised = promote_direct(ranked, promotions[key])
+            n_promoted += int(revised != ranked)
+            n_inserted += int(revised[0][0] not in {identity for identity, _ in ranked})
+            ranked = revised
+        rows.append((key, ";".join(smiles for _, smiles in ranked)))
 
     output.parent.mkdir(parents=True, exist_ok=True)
     with NamedTemporaryFile(dir=output.parent, suffix=".csv", delete=False) as temporary:
@@ -164,6 +207,11 @@ def predict(
         "catalog_workers": workers,
         "catalog_seconds": round(catalog_seconds, 2),
         "analog_seconds": round(analog_seconds, 2),
+        "direct_promotion_enabled": promote_direct_matches,
+        "direct_promotion_eligible": len(promotions),
+        "direct_promotion_changed": n_promoted,
+        "direct_promotion_inserted": n_inserted,
+        "direct_promotion_seconds": round(direct_seconds, 2),
         "wall_seconds": round(time.monotonic() - start, 2),
         "parent_peak_rss_mib": _memory_mib(resource.RUSAGE_SELF),
         "max_child_peak_rss_mib": _memory_mib(resource.RUSAGE_CHILDREN),
@@ -179,8 +227,13 @@ def main() -> None:
     parser.add_argument("--chebi", type=Path, help="Optional pinned ChEBI structure-only SDF gzip")
     parser.add_argument("--output", type=Path, required=True)
     parser.add_argument("--catalog-workers", type=int, default=1)
+    parser.add_argument("--promote-direct-matches", action="store_true")
     args = parser.parse_args()
-    print(json.dumps(predict(args.data_dir, args.archive, args.output, workers=args.catalog_workers, chebi=args.chebi), indent=2))
+    receipt = predict(
+        args.data_dir, args.archive, args.output, workers=args.catalog_workers, chebi=args.chebi,
+        promote_direct_matches=args.promote_direct_matches,
+    )
+    print(json.dumps(receipt, indent=2))
 
 
 if __name__ == "__main__":

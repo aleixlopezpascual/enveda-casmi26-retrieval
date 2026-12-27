@@ -3,13 +3,28 @@
 *.pt
 *.pth
 *.onnx
+*.parquet
+*.pkl
+*.safetensors
 /notebooks/external/*
 !/notebooks/external/README.md
+/docs/PUBLICATION_REVIEW.md
+/docs/public_release/
+/scripts/prepare_public_snapshot.py
 
 # Credentials and Python environments
 .env
 .env.*
 kaggle.json
+.kaggle/
+.aws/
+.codex/
+.agents/
+.netrc
+*.pem
+*.key
+*.p12
+*.pfx
 .venv/
 venv/
 

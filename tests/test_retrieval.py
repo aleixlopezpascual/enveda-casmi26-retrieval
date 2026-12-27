@@ -9,6 +9,18 @@ from src.models import QuerySpectrum, rank_candidates, retrieve
 from src.predict_retrieval import predict
 
 
+@pytest.mark.parametrize("precursor", [0.0, float("nan"), float("inf")])
+def test_spectrum_rejects_bad_precursor(precursor: float) -> None:
+    with pytest.raises(ValueError, match="positive and finite"):
+        QuerySpectrum.from_row("[M+H]+", precursor, [30.0], [1.0])
+
+
+def test_spectrum_rejects_misaligned_peaks() -> None:
+    with pytest.raises(ValueError, match="aligned"):
+        QuerySpectrum.from_row("[M+H]+", 100.0, [30.0, 40.0], [1.0])
+    assert QuerySpectrum.from_row("[M+H]+", 100.0, [], []).fragments[0].size == 0
+
+
 def test_retrieval_excludes_query_library_exact_copies_and_outside_mass(tmp_path: Path) -> None:
     rows = [
         ("query", "CCO", "[M+H]+", 100.0, [40.0, 30.0], [0.5, 1.0]),

@@ -95,6 +95,21 @@ def cell_text(cell: dict) -> str:
     return "".join(cell["source"])
 
 
+def load_notebook(directory: Path) -> tuple[dict, dict]:
+    metadata = json.loads((directory / "kernel-metadata.json").read_text())
+    filename = metadata["code_file"]
+    if (
+        not isinstance(filename, str)
+        or Path(filename).name != filename
+        or Path(filename).suffix != ".ipynb"
+    ):
+        raise ValueError(f"Expected an .ipynb filename in {directory / 'kernel-metadata.json'}")
+    notebook = directory / filename
+    if notebook.is_symlink():
+        raise ValueError(f"Expected a notebook file, found a symlink at {notebook}")
+    return metadata, json.loads(notebook.read_text())
+
+
 def replace_once(source: str, before: str, after: str) -> str:
     if source.count(before) != 1:
         raise ValueError(f"Expected one anchored occurrence of {before!r}")
@@ -127,8 +142,11 @@ def patch_cell(cells: list[dict], index: int, before: str, after: str, *, encode
 
 
 def adapt_frozen(
-    source: str, *, full_example: bool = False, without_engine2: bool = False
+    source: str, *, full_example: bool = False, without_engine2: bool = False,
+    submission: bool = False,
 ) -> tuple[str, str]:
+    if submission and (full_example or not without_engine2):
+        raise ValueError("Only the reduced full inference path supports submission")
     if full_example and without_engine2:
         raise ValueError("The Engine 2 ablation uses the labeled replay panel")
     assignment = next(node for node in ast.parse(source).body
@@ -139,7 +157,10 @@ def adapt_frozen(
         raise ValueError("The embedded EXP-003 baseline differs from its pin")
     frozen = json.loads(data)
     cells = frozen["cells"]
-    if full_example:
+    if submission:
+        switch = "IS_RERUN = bool(os.getenv('KAGGLE_IS_COMPETITION_RERUN')) or _sig != '654e030e4173780e945252b4a5adf70b'"
+        patch_cell(cells, 30, switch, "IS_RERUN = True")
+    elif full_example:
         old = "IS_RERUN = bool(os.getenv('KAGGLE_IS_COMPETITION_RERUN')) or _sig != '654e030e4173780e945252b4a5adf70b'"
         patch_cell(cells, 30, old, old + ' or os.environ.get("CASMI_FULL_EXAMPLE_DIAGNOSTIC") == "1"')
         mode = "mode='full_example_timing',source_adaptations=[30]"
@@ -165,7 +186,8 @@ def adapt_frozen(
                                   "engine2_nonempty=0")
         compile(postflight, "without_engine2_postflight", "exec")
         cells[50]["source"] = postflight
-        mode = "mode='casmi22_replay',source_adaptations=[4,26,28,32,48,50]"
+        mode = ("mode='submission',source_adaptations=[30,32,48,50]" if submission else
+                "mode='casmi22_replay',source_adaptations=[4,26,28,32,48,50]")
     adapted = json.dumps(frozen, ensure_ascii=False, separators=(",", ":")).encode()
     new_sha = digest(adapted)
     source = replace_once(source, old_code, base64.b64encode(adapted).decode())
@@ -180,9 +202,7 @@ def adapt_frozen(
 
 
 def write_package(origin: Path, output: Path, dataset_version_id: int | None, replay: ReplayInput) -> dict:
-    metadata = json.loads((origin / "kernel-metadata.json").read_text())
-    source_path = origin / metadata["code_file"]
-    notebook = json.loads(source_path.read_text())
+    metadata, notebook = load_notebook(origin)
     cells = notebook["cells"]
     original_text = [cell_text(cell) for cell in cells if cell["cell_type"] == "code"]
     code_hashes = {digest(separator.join(original_text).encode()) for separator in ("", "\n", "\n\n")}

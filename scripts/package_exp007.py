@@ -75,7 +75,10 @@ def bundle_wheels(directory: Path, output: Path) -> None:
         bundle.writestr(ZipInfo("requirements.lock"), "\n".join(requirements) + "\n")
 
 
-def notebook_cell(owner: str, source_bytes: bytes, pins: dict[str, str]) -> str:
+def notebook_cell(
+    owner: str, source_bytes: bytes, pins: dict[str, str], *, promote_direct_matches: bool = False,
+) -> str:
+    direct_args = ["--promote-direct-matches"] if promote_direct_matches else []
     return dedent(f"""\
         import hashlib
         import json
@@ -139,7 +142,7 @@ def notebook_cell(owner: str, source_bytes: bytes, pins: dict[str, str]) -> str:
             subprocess.run([
                 sys.executable, "-m", "src.predict_analogs", "--data-dir", str(data),
                 "--archive", str(assets / "coconut.blob"), "--chebi", str(assets / "chebi.blob"),
-                "--catalog-workers", "4", "--output", str(working / "submission.csv"),
+                "--catalog-workers", "4", "--output", str(working / "submission.csv"), *{direct_args!r},
             ], env=environment, cwd=temp, check=True)
         """)
 

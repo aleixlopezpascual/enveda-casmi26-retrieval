@@ -243,7 +243,7 @@ def main() -> None:
     args = parser.parse_args()
     sources = PROTECTION_SOURCES if args.protect_rank1 else SOURCES
     if args.source not in sources:
-        parser.error(f"Select a source for this test from {', '.join(sources)}")
+        parser.error(f"Available sources for this test: {', '.join(sources)}")
     panels = build_panels(args.data_dir, args.processed_dir, args.output, sources=sources)
     keys = frozenset(key for source in sources
                      for key in pd.read_csv(args.output / source / "truth.csv", dtype=str)["scorer_key"])

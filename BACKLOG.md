@@ -1,42 +1,64 @@
 # CASMI26 competition backlog
 
+**Closed December 15, 2026.** The [final standings](docs/TOP_SOLUTIONS.md) put us at **1,368 / 7,275** with a private score of 0.370. EXP-032 finished after selection closed at 0.377. The following tasks and estimates document the pre-deadline plan.
+
 **Goal.** Earn a competition medal on Kaggle’s private leaderboard. Preserve at least one scored, reproducible submission while testing a stronger candidate. Use [EXPERIMENTS.md](EXPERIMENTS.md) for run receipts and results.
 
-**December 10 public snapshot, 17:03 CET.** The displayed silver and bronze lines were **0.532** and **0.531**. Final medals use the private leaderboard. [Kaggle leaderboard](https://www.kaggle.com/competitions/enveda-casmi26-molecule-id-mass-spectra/leaderboard) · [Medal rules](https://www.kaggle.com/progression/competitions)
+**December 14 public snapshot, 18:21 CET.** We ranked **1,121 of 7,399** at **0.532**. The public bronze line was rank 739 at 0.532 and silver was rank 369 at 0.535. Final medals use the private leaderboard. [Medal plan and deadline checks](docs/ENDGAME_PLAN.md) · [Kaggle leaderboard](https://www.kaggle.com/competitions/enveda-CASMI26-molecule-id-mass-spectra/leaderboard)
 
 ## Current baseline and active runs
 
-Verified on December 10 at 21:13 CET.
+EXP-027 scored **0.428**. EXP-029 scored **0.479** after improving both [replay cohorts](EXPERIMENTS.md#exp-028). The extra simulator swap lost two top-1 hits in EXP-030. [EXP-032 v1](EXPERIMENTS.md#exp-032) scored **0.499** publicly as submission `59879900`.
 
 | Item | Verified result or status | Role |
 | --- | --- | --- |
-| [EXP-003](EXPERIMENTS.md#exp-003), `59412684` | **0.524** public MRR@25 | Leading completed submission |
+| [EXP-003](EXPERIMENTS.md#exp-003), `59412684` | **0.524** public MRR@25 | Scored fallback |
 | [EXP-002](EXPERIMENTS.md#exp-002), `59363979` | **0.521** public MRR@25 | Scored fallback with shared upstream dependencies |
 | [EXP-008](EXPERIMENTS.md#exp-008), `59456810` | **0.272** public MRR@25 | Independently built CPU comparator |
 | [EXP-013](EXPERIMENTS.md#exp-013), Sanpier reproduction | **0.293033** versus **0.270785** from EXP-003 on 204 labeled molecules. Full official example in **4 h 1 min**. | Pinned development baseline. Its public source lineage scored **0.531**. |
-| [EXP-015](EXPERIMENTS.md#exp-015), Iter17 paired replay v3 | **Running** since 18:32 CET | Measure the incremental tail-ranking effect on the same 204 labeled molecules |
-| [EXP-016](EXPERIMENTS.md#exp-016), `59662305` | **Pending** since 17:35 CET | Attempt to reproduce the author's **0.532** public result |
-
-The [public baseline review](docs/PUBLIC_BASELINE_REVIEW.md) documents the seven notebooks, source checks, and how they informed these roles. The [asset audit](docs/ASSET_AUDIT.md) tracks training and input provenance.
+| [EXP-015](EXPERIMENTS.md#exp-015), Iter17 paired replay v3 | **0.300033** versus **0.293033** on 204 labeled molecules | Tail reranking improved MRR@25 while preserving rank 1 and candidates |
+| [EXP-016](EXPERIMENTS.md#exp-016), `59662305` | **0.532** public MRR@25 | Leading completed submission. Training provenance remains open. |
+| [EXP-017](EXPERIMENTS.md#exp-017), library-covered replay v4 | **0.814267** with and without Iter17. **0.831194** before C2. | Iter17 was neutral and C2 lost two top-1 matches. Raw evidence saved. |
+| [EXP-018](EXPERIMENTS.md#exp-018), three-policy replay v5 | **0.307692** Banany, **0.293033** Sanpier, **0.285633** no swap on 204 labeled molecules. | Banany is the strongest tested rank-1 challenger on this panel. Its effect on a scored notebook with Iter17 remains open. |
+| [EXP-019](EXPERIMENTS.md#exp-019), Banany plus Iter17 v3 | **0.311996** vs **0.300033** for Sanpier plus Iter17 on 204 molecules. Both score **0.814267** on 64 covered molecules. | Strongest local challenger. Published training provenance remains open. |
+| [EXP-020](EXPERIMENTS.md#exp-020), independent CPU direct overlay | **0.742839** vs **0.727214** on 64 covered molecules. **0.121005** each on 204 identity-audited molecules. Public **0.272**. | Submission `59772927` tied EXP-008 on the public leaderboard. |
+| [EXP-021](EXPERIMENTS.md#exp-021), one shared swap limit | Before Iter17, Banany gained **+0.014659** on the 204, both scored **0.831194** on the 64. MASS-TOP8 was flat on both separate Iter17 replays. | Retain the fixed Banany ordering. Defer mass reranking. |
 
 ## P0 · Reproduce and score the challenger
+
+- [x] Start [EXP-022](EXPERIMENTS.md#exp-022) and [EXP-023](EXPERIMENTS.md#exp-023) on the reduced stack. Verify private offline settings and source readbacks.
+- [x] Verify reduced joint replay and saved example. Submit the protected formula vote in EXP-027.
+- [x] Fit and check the regenerated Engine 2 rankers. Validate EXP-029 on the full example.
+- [x] Compare EXP-028 against EXP-027 on both panels and submit EXP-029.
+- [x] Test W3 against both archives. Port the rule with Sanpier C2 to the rebuilt stack and submit EXP-032.
+- [x] Compare completed alternatives and verify two entries in Chrome. EXP-016 and EXP-029 were selected as of 22:16 CET.
+
+- [x] **Decide which stack can be supported before starting a GPU run.** Check actual loaded assets against the [asset audit](docs/ASSET_AUDIT.md). Prefer the verified EXP-019 policy if training records are available. If only Neon is unresolved, consider EXP-018 without Iter17. Otherwise check the remaining dependencies of EXP-014 before testing Banany without Engine 2 or Neon. Rebuild the scoring path separately from the diagnostic and require a full offline example and authorization before scoring. [Run order and stop conditions](docs/ENDGAME_PLAN.md#execution-order-in-madrid-time)
+- [x] **Check the 15-swap limit across cohorts.** When the proposals competed together, both policies selected 14 identity-audited molecules and one covered molecule. Banany kept four top-1 wins. Neither policy selected the two swaps that cost covered top-1 hits in isolation. [EXP-021](EXPERIMENTS.md#exp-021)
 
 - [x] **Freeze AS355 as the control.** Keep notebook version 1, its source and input receipt, and score submission `59363979` available for final selection.
 - [x] **Review the 0.524 source.** The author reports version 1 at 0.524 and identical inference code in version 2. The variant restores the pre-reranking list for positive-mode molecules with weak library evidence. [Public challenger](https://www.kaggle.com/code/omerfarukmerey/casmi26-lb-0-524-rerank-only-where-it-helps)
 - [x] **Prepare the pinned EXP-003 source package.** Capture source v2, code hash, Docker image, T4 accelerator, and the declared dataset references and embedded IDs. The explicit ICEBERG and GLACIER manifests match those in the AS355 bundle, and the rollback passed a synthetic fixture. [Preparation receipt](EXPERIMENTS.md#exp-003)
 - [x] **Finish the offline example commit.** [Private Kaggle v1](https://www.kaggle.com/code/aleixlopez/casmi26-exp-003-rerank-where-it-helps) completed in about 44 minutes. Readback matched the source inputs, the rollback audit passed, and the CSV covered all 400 example IDs with 1–25 valid scorer identities each. [Run receipt](EXPERIMENTS.md#exp-003)
-- [x] **Capture EXP-003 scoring.** Kaggle completed `59412684` at **0.524**. Keep it as the current leading final candidate. [Kaggle submissions](https://www.kaggle.com/competitions/enveda-CASMI26-molecule-id-mass-spectra/submissions)
+- [x] **Capture EXP-003 scoring.** Kaggle completed `59412684` at **0.524**. Keep it as a scored fallback. [Kaggle submissions](https://www.kaggle.com/competitions/enveda-CASMI26-molecule-id-mass-spectra/submissions)
 - [ ] **Qualify the EXP-013 assets.** Keep the verified T4 timing and seven checkpoint hashes. Identify producers and input versions for the Engine 2 `rank_train.npz`, `sim_rank_rows_nofp.npz`, and historical fingerprint-logit cache. If a builder cannot be recovered, measure a reproducible replacement against EXP-013 on the fixed cohorts and record which shipped assets it replaces. [EXP-013](EXPERIMENTS.md#exp-013) · [Asset audit](docs/ASSET_AUDIT.md#december-9-exp-013-scorer-training-release)
+- [x] **Build a small CPU pilot for Ranker B.** Generated 44 rows from four official training queries. Both reference exclusions passed and all eight groups preserved the candidate order and truth position within pairs. The second run reproduced all feature rows and manifests byte for byte. [CPU pilot](docs/ASSET_AUDIT.md#ranker-b-cpu-pilot)
+- [ ] **Expand the Ranker B replacement on a documented cohort.** Add representative queries and a pinned candidate build. Fit only the replacement Ranker B and compare it with the archived ranker on the fixed replay before changing other branches. [Replacement preflight](docs/ASSET_AUDIT.md#engine-2-replacement-preflight)
 - [x] **Measure the cost of removing Engine 2.** EXP-014 completed all 204 queries with zero Engine 2 candidate ranks. Final MRR@25 fell from 0.293033 to 0.282853. The largest observed loss was in the 114 positive-mode queries with simulator coverage in the control. Hold the ablation as a diagnostic until the library-covered replay and remaining asset audit support a scored variant. [EXP-014](EXPERIMENTS.md#exp-014)
-- [ ] **Collect EXP-015.** Download the version 3 receipts and paired CSVs. Verify all 204 IDs, all eight Neon models, the four cached channels' coverage, and an active Iter17 pass. Confirm rank 1 and candidate membership are identical before and after Iter17. Score both lists locally and record paired MRR@25, changed tail ranks, per-regime results and added runtime. If Iter17 skipped or fell back, record the reason before interpreting the score. [EXP-015](EXPERIMENTS.md#exp-015)
-- [ ] **Collect EXP-016.** Record the terminal status and score for `59662305`. If the hidden run fails or scores below the published benchmark, inspect the available logs, runtime and mount inventory before deciding on a retry. Keep EXP-003 available and evaluate the public result alongside EXP-015 and the open Neon and Engine 2 training provenance. [EXP-016](EXPERIMENTS.md#exp-016) · [Kaggle submissions](https://www.kaggle.com/competitions/enveda-casmi26-molecule-id-mass-spectra/submissions)
+- [x] **Collect EXP-015.** Iter17 gained **+0.007000** MRR@25 with no rank-1 or candidate changes. All eight models ran, and all four cached channels were available on the 175 active lists. [EXP-015](EXPERIMENTS.md#exp-015)
+- [x] **Collect EXP-016.** Submission `59662305` reproduced **0.532**. Review the open Neon and Engine 2 training provenance before final selection. [EXP-016](EXPERIMENTS.md#exp-016)
 - **Contingency · 0.522 reproduction.** The documented H1N1 variant locks rank 1 during isomer fusion and uses the same attachment list as AS355. Revisit it if a fallback is needed or paired validation shows it provides a stronger second candidate. [0.522 reproduction](https://www.kaggle.com/code/alexchilton/casmi26-0-522-what-moved-the-board-79-arms)
 
 ## P1 · Validate and diversify the second candidate
 
 - [x] **Audit the seven public 0.531 listings.** Five share the EXP-013 ranking policy. Banany changes the priority of eligible swaps. Dvorkin's historical v54 and current v55 sources confirm an analog removal associated with a public score change from 0.531 to 0.525. Use the pinned EXP-013 stack for development. [Source comparison and promotion criteria](docs/PUBLIC_BASELINE_REVIEW.md)
-- [ ] **Run EXP-013 on the 64-molecule library-covered cohort.** Reuse the 65 archived EXP-012 spectra and deduplicate template IDs. Keep labels local. Verify one ranked list per molecule and compare against EXP-012 stock. Export ordered pre-C2 candidates, scorer keys, formula, the four raw neural scores, library maximum, and ICEBERG and GLACIER coverage. Collect the same evidence on the 204-molecule cohort. [Replay plan](docs/PUBLIC_BASELINE_REVIEW.md#prioritized-implementation)
-- [ ] **Compare no swap, Sanpier, and Banany.** Reproduce the saved Sanpier decisions from the raw evidence. Then change only the priority rule with the 0.825 library guard and cap of 15 fixed. Keep the two exposure regimes separate and record candidate-set parity, rank-1 wins and losses, paired intervals, and results with the largest gains removed. [Banany source audit](docs/PUBLIC_BASELINE_REVIEW.md#banany-v31-changes-the-order-of-eligible-swaps)
+- [x] **Launch the 64-molecule library-covered replay.** EXP-017 version 4 used the 65 archived EXP-012 spectra. The private notebook exported pre-C2 evidence, and the comparison labels stayed local. [EXP-017](EXPERIMENTS.md#exp-017)
+- [x] **Measure Iter17 transfer on the covered cohort.** Iter17 reranked 25 of 64 lists, preserved all true ranks and took 35 seconds. C2's four promotions cost two top-1 matches. The raw evidence is ready for the swap comparison. [EXP-017](EXPERIMENTS.md#exp-017)
+- [x] **Compare the three policies on the 64 covered molecules.** The exact Sanpier replay matched the archive. Banany selected the same four swaps and scored the same **0.814267**. The no-swap control scored **0.831194**. [EXP-017](EXPERIMENTS.md#exp-017)
+- [x] **Compare the three policies on the 204 identity-audited molecules.** The scheduled retry completed as version 5. The offline Sanpier replay exactly matched the archive. With guard 0.825 and cap 15 fixed, Banany gained **+0.014659** over Sanpier with four top-1 wins and zero losses. Removing the three largest gains left **+0.003435**. [EXP-018](EXPERIMENTS.md#exp-018)
+- [x] **Validate Banany as a single-change challenger.** At the fixed guard and cap, Banany plus Iter17 gained **+0.011963** and four top-1 matches over Sanpier plus Iter17 on 204 molecules. On the 64 covered molecules both policies gave Iter17 the same inputs. The private T4 replay matched all 204 historical controls and completed both late-stage passes. [EXP-019](EXPERIMENTS.md#exp-019)
+- [ ] **Resolve the challenger’s inherited artifact provenance before scoring it.** Review Engine 2 ranker-row generation and the eight Neon models’ training inputs. Preserve the scored fallback. [Asset audit](docs/ASSET_AUDIT.md#december-11-exp-016-reproducibility-check)
+- [ ] **Trace the 11 truths dropped after the frozen top 25.** The December 13 audit identified all 11 and found that nine ranked first or second in the original PubChem channel. Use the saved stage lists to locate the removals. Compare a fixed one-slot retention rule on both cohorts and count displaced truths. Reserve a fresh panel for any threshold chosen from the 11 retrospective cases. [Candidate coverage audit](docs/ENDGAME_PLAN.md#what-our-pipeline-is-missing)
 - [ ] **Isolate the standalone analog ranker.** Keep Engine 2 and the other inputs fixed. Record truth availability before shortlist truncation and at each affected stage. Disable the analog branch, then test its promotion rules on fixed candidates where feasible. Use the missing truths and rank regressions to choose a reproducible replacement. [Dvorkin revision audit](docs/PUBLIC_BASELINE_REVIEW.md#dvorkin-v55-removes-one-analog-dependency-and-several-uses)
 - [x] **Audit the currently observable assets in EXP-003 and AS355.** The frozen code and 593 example input records match. The audit verified two active Engine 2 ranker tables with unresolved generators and documented the new virtual-tier build release. [File-level audit](docs/ASSET_AUDIT.md)
 - [x] **Prepare and exercise paired ranking reports.** Score exact official ranks by molecule, fold, and optional gate group. Verify the interface against the existing labeled CPU predictions and the EXP-003 stage snapshots from the example run. [Replay status](docs/ASSET_AUDIT.md#paired-replay-status)
@@ -58,9 +80,11 @@ The [public baseline review](docs/PUBLIC_BASELINE_REVIEW.md) documents the seven
 
 | Milestone | Europe/Madrid time | Action |
 | --- | --- | --- |
-| December 5–6 work target | This weekend | Start EXP-003 and identify any runtime or attachment issues while there is time to recover. |
-| Official entry and team merger deadline | December 8, 00:59 CET | Our entry is already scored. Use this deadline if pursuing a team change. |
+| Challenger decision | December 13, 16:20 CET | Full stack on hold. Audit the reduced route and stop if active inputs remain unsupported. |
 | Internal target for last new scoring run | December 13, 18:00 CET | Leave roughly 31 hours for queueing, hidden evaluation, and recovery before the deadline. |
+| Contingency for a validated challenger | December 14, 08:00 CET | Last proposed exception if a reproducible version finishes preflight overnight with enough queue time and authorization. |
+| Internal final selection target | December 14, 18:00 CET | Review completed candidates and settle the final pair. |
+| Selection verification | December 14, 22:00 CET | Verify the selected IDs in Kaggle and save the receipt. |
 | Official final deadline | December 15, 00:59 CET | Verify final selections are saved in Kaggle. |
 
 Kaggle lists the official deadlines as December 7 and December 14 at 23:59 UTC. Code submissions run offline within a nine-hour CPU or GPU limit. [Official timeline](https://www.kaggle.com/competitions/enveda-CASMI26-molecule-id-mass-spectra/overview/timeline) · [Code requirements](https://www.kaggle.com/competitions/enveda-CASMI26-molecule-id-mass-spectra/overview/code-requirements)

@@ -11,7 +11,9 @@ import pytest
 from rdkit import Chem
 from rdkit.Chem.rdMolDescriptors import CalcExactMolWt
 
-from src.predict_analogs import predict, verify_submission
+from src.metrics import canonicalize_smiles
+from src.models import QuerySpectrum
+from src.predict_analogs import direct_promotions, predict, promote_direct, verify_submission
 from src.validate_catalog import PROTON
 
 
@@ -75,3 +77,27 @@ def test_submission_validation_rejects_a_missing_mounted_id(tmp_path: Path) -> N
     output.write_text("molecule_id,smiles\n001,C\n")
     with pytest.raises(ValueError, match="do not match"):
         verify_submission(output, {"001", "002"})
+
+
+def test_direct_promotion_requires_unique_noncopy_support(tmp_path: Path) -> None:
+    peaks = [20.0, 30.0, 40.0, 50.0]
+    intensity = [1.0, 0.8, 0.7, 0.6]
+    query = QuerySpectrum.from_row("[M+H]+", 100.0, peaks, intensity)
+    reference = {"adduct": query.adduct, "precursor_mz": query.precursor, "ms2_mzs": peaks,
+                 "ms2_normalized_intensities": [1.0, 0.79, 0.7, 0.6], "ingest_lib": "reference"}
+    rows = [
+        {**reference, "normalized_smiles": "CCO"},
+        {**reference, "normalized_smiles": "CCN", "ms2_normalized_intensities": intensity},
+        {**reference, "normalized_smiles": "CCC", "ingest_lib": "enveda-180"},
+        {**reference, "normalized_smiles": "CCCC", "ms2_mzs": peaks[:3],
+         "ms2_normalized_intensities": reference["ms2_normalized_intensities"][:3]},
+    ]
+    train = tmp_path / "train.parquet"
+    pq.write_table(pa.Table.from_pylist(rows), train)
+    key = canonicalize_smiles("CCO")
+    assert direct_promotions({"query": [query]}, tmp_path) == {"query": (key, "CCO")}
+    assert promote_direct([("other", "CCN"), (key, "OCC")], (key, "CCO")) == [(key, "OCC"), ("other", "CCN")]
+
+    rows.append({**reference, "normalized_smiles": "CCN"})
+    pq.write_table(pa.Table.from_pylist(rows), train)
+    assert direct_promotions({"query": [query]}, tmp_path) == {}

@@ -1,0 +1,48 @@
+# How we used LLMs in CASMI26
+
+Codex was effective as an implementation and research partner. The largest missed opportunity was giving the agent a medal objective without an equally clear mandate to challenge the modeling direction and preserve scoring time. Our selected entry scored **0.370 private**, while EXP-032 reached **0.377**, above the displayed bronze line, after selection closed. I chose the nearly four-hour example check and underestimated how long the hidden run would take to become selectable. [Competition post-mortem](POSTMORTEM.md) · [Submission receipts](../EXPERIMENTS.md#december-15-private-results)
+
+## Answers from the history
+
+This retrospective draws on the project's Codex sessions for setup and competition execution, along with the experiment log.
+
+| Question | What the record supports |
+| --- | --- |
+| **When did we start, and what constraints mattered?** | The earliest project chat I found began **December 4**, around ten days before the December 14 deadline. It asked for a medal and a strong public baseline. CASMI26 was an offline notebook competition with molecule-level MRR@25, a nine-hour runtime cap and two final picks. Your late messages explicitly raised scoring time and public-to-private overfitting. [Competition overview](OVERVIEW.md) |
+| **Which models and tools did we use?** | **Codex** is the verified assistant. It researched public notebooks and discussions, implemented and validated experiments with the repo and Kaggle CLI, and used signed-in Chrome to verify final selection. The shared `AGENTS.md` was designed to support Copilot, Claude, Gemini and Cursor. I could not verify whether you used any of those assistants for this competition or which exact model served every earlier turn. [Repository instructions](../AGENTS.md) |
+| **How did you delegate?** | Early on, you asked for the strongest baseline, approved incremental next steps, shared a public notebook to investigate and requested a reusable backlog. During the endgame, you gave Codex authority to carry out the medal plan. You handled browser sign-in and retained strategic input on submission risk, time to deadline and how much weight to give the public board. |
+| **Where did you feel held back?** | You repeatedly asked for status or next steps and later asked whether we had started submitting early enough. That establishes a need for clearer progress and deadline visibility. The record shows sign-in and approvals on your side. It does not show you manually coding models, launching the decisive notebook or checking exports. The avoidable bottleneck was mostly work flowing through chat and conservative agent decisions about when to release. |
+
+## 1. Underutilized capabilities
+
+**Prompts gave ownership without enough decision rules.** The medal instruction let the agent research and execute independently. It left the agent to choose when to stop optimizing the public baseline, how to spend quota, and whether the last change justified a full rerun. A better brief would include a competing hypothesis, such as “If shortlist recall is the largest measured shortfall, shift the next experiment upstream,” and a release rule based on time until the result becomes selectable. The initialization chat also shows why clean context matters. The shared-instructions request included examples from another competition format. State explicitly that the current rules, data schema and metric govern the repo.
+
+**Independent review would have added more value than another general-purpose model.** The record documents Codex doing research, implementation, validation and release. Give a separate reviewer the frozen evidence and ask it to reproduce the reported gain, find a plausible confounder, and show the cheapest test that would change the decision. On a single-assistant setup, run that pass with a fresh context and the same artifacts. The developer of the change can then answer specific objections. Preserve the exact notebook version and compare the result by query. This matters more than counting how many assistants touched the repo.
+
+## 2. Workflow bottlenecks
+
+**Status was still a task you had to initiate.** Repeated status and next-step messages show that the experiment log did not give you a current decision view. Codex already handled much of the operational work, including CLI checks and Chrome verification. The initialization chat also shows one scheduled Ranker B CPU pilot, so scheduled work was already in use. The missing piece was one monitored release record per contender with notebook version, queue state, elapsed time, expected scoring window, latest safe launch, selected entries and a fallback. Surface changes that need attention through concise updates.
+
+**The agent can prepare the evidence for an authorization decision.** Browser sign-in and account decisions belonged with you. Routine receipt collection, successful-run checks and final-selection verification were already delegable. The remaining improvement is to agree in advance on the scope of private compute and submission actions, then surface only decisions that materially change the model, budget or risk. For last-minute changes, have the agent propose the smallest experiment that verifies the changed behavior while there is still time to score it.
+
+## 3. Quality and accuracy control
+
+The strongest checks were deterministic. Candidate identity was pinned to the official scorer. The repo recorded exact notebook versions and hashes. Replays reported top-1 wins and losses, candidate recall and paired MRR. These practices let us reject a two-simulator swap that lost two net first-place matches on the rebuilt identity-audited panel. Preserve them as reusable commands so a later agent has the same evidence. [EXP-030](../EXPERIMENTS.md#exp-030)
+
+The main gaps were in **what the tests exercised** and **when they ran**. EXP-012 completed expensive ranking work before an export bug made the artifacts unavailable. EXP-026 v1 ran for **5,431 seconds** before its logit check failed on a missing-energy path. The W3 full example tested file integrity and runtime, while its library guard protected every example from promotion. A small packaged fixture with multi-spectrum IDs, missing metadata, an actual W3 promotion, a protected case and an atomic export would have covered these branches cheaply. A saved labeled replay can then verify which molecules improve. Full inference across representative cases remains useful when the candidate pipeline, dependencies or workload change. [EXP-012](../EXPERIMENTS.md#exp-012) · [EXP-026](../EXPERIMENTS.md#exp-026) · [EXP-032](../EXPERIMENTS.md#exp-032)
+
+For research claims, ask agents to cite the original writeup and show the exact code path, data pins and evaluation split that support the recommendation. In this competition, the W3 announcement described a 67% agreement threshold, while its implementation used weighted fusion without that explicit check. Report the difference, freeze the code that was actually tested, and promote on measured transfer. Use a fresh locked panel for finalists and include a prior-only or matched spectrum-shuffle control when ranking might depend on dataset shortcuts. [W3 source comparison](../EXPERIMENTS.md#exp-031) · [Top-team controls](TOP_SOLUTIONS.md#what-transferred-to-private-scoring)
+
+## 4. Five changes for the next competition
+
+| Change | What to put in the agent's brief | Evidence of completion |
+| --- | --- | --- |
+| **1. Give every experiment a decision** | Name the observed failure, frozen baseline, test slice, proposed change, compute cap and stopping rule. Make the agent state which result would make it abandon the idea. | A one-page experiment record with a paired result and a decision. |
+| **2. Assign an independent validation role** | Have a reviewer check the experiment without seeing its conclusion. Keep locked labels separate. Compare per-source results and test whether gains survive viable input shuffles or prior-only baselines. | A reproducible report with the failure cases and any remaining exposure uncertainty. |
+| **3. Research for new evidence, then test one idea** | Compare a proven baseline, a prior winner with a different architecture, and a minimal independent approach. Ask for a code permalink, matched split and the cheapest transferable ablation. | A candidate-coverage or ranking gain on the same frozen inputs. |
+| **4. Make preflight fast enough to run every time** | Test the real packaged entry point on small fixtures, then reuse versioned candidate and score artifacts for ranking-only changes. Save intermediates before export and assert expected branch activation. | A quick end-to-end test and paired replay. Use a full timed run when the workload or environment changes. |
+| **5. Track time until selectable** | Launch a valid baseline early. Keep a running receipt with queue times, deadline headroom, selected versions and fallback. Plan to have two completed entries selected before the final day, allowing for slow queues or a recovery attempt. | A verified platform selection and enough remaining time to recover from a failed job. |
+
+The most useful change to the original brief would have been this.
+
+> Own execution through final selection. Keep a completed baseline available. At each experiment boundary, show where the largest score loss occurs, state what evidence could reverse your recommendation, and compare the expected gain with the time until a new entry becomes selectable. Escalate meaningful changes to the deadline, quota, eligibility or selected pair. Use a cached paired replay and the exact packaged smoke test for a late ranking-only change.

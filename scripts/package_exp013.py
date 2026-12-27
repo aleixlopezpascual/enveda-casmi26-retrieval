@@ -11,6 +11,7 @@ from scripts.package_exp012 import (
     cell_text,
     decode_wrapper,
     digest,
+    load_notebook,
     patch_cell,
     wrap,
 )
@@ -123,9 +124,7 @@ print("EXP013_REPLAY_COMPLETE", json.dumps(receipt), flush=True)
 def package(
     origin: Path, output: Path, *, full_example: bool = False, without_engine2: bool = False
 ) -> dict:
-    meta = json.loads((origin / "kernel-metadata.json").read_text())
-    source_path = origin / meta["code_file"]
-    notebook = json.loads(source_path.read_text())
+    meta, notebook = load_notebook(origin)
     cells = notebook["cells"]
     source_code = "\n".join(cell_text(c) for c in cells if c["cell_type"] == "code")
     if digest(source_code.encode()) != ORIGINAL:
